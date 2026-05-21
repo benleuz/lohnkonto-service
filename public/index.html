@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lohnkonto Service</title>
+<style>
+  :root {
+    --accent: #0b3d63;
+    --accent-soft: #e9f0f6;
+    --ink: #1a1a1a;
+    --sub: #5a6470;
+    --line: #d4d7db;
+    --bg: #f4f6f8;
+    --ok: #1f7a4d;
+    --err: #a32b1c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 48px 20px;
+  }
+  .wrap { width: 100%; max-width: 760px; }
+  header {
+    border-bottom: 3px solid var(--accent);
+    padding-bottom: 18px;
+    margin-bottom: 28px;
+  }
+  h1 {
+    color: var(--accent);
+    font-size: 26px;
+    letter-spacing: -0.4px;
+  }
+  header p { color: var(--sub); font-size: 13.5px; margin-top: 6px; }
+  .card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 28px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.04);
+  }
+  label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--sub);
+    margin: 0 0 6px;
+  }
+  .field { margin-bottom: 20px; }
+  input[type="text"] {
+    width: 100%;
+    padding: 11px 13px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    font-size: 14px;
+    color: var(--ink);
+  }
+  input[type="text"]:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  .hint { font-size: 12px; color: var(--sub); margin-top: 5px; }
+  .checks { display: flex; flex-direction: column; gap: 8px; }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 14px;
+    color: var(--ink);
+    cursor: pointer;
+    user-select: none;
+  }
+  .check input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .drop {
+    border: 2px dashed var(--line);
+    border-radius: 9px;
+    padding: 34px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: .15s;
+    background: #fcfdfe;
+  }
+  .drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  .drop strong { color: var(--accent); }
+  .drop small { display: block; color: var(--sub); margin-top: 6px; font-size: 12px; }
+  .filename { margin-top: 12px; font-size: 13px; color: var(--ok); font-weight: 600; }
+  button {
+    width: 100%;
+    margin-top: 6px;
+    padding: 13px;
+    background: var(--accent);
+    color: #fff;
+    border: 0;
+    border-radius: 7px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: .15s;
+  }
+  button:hover { background: #0a3454; }
+  button:disabled { background: #9aa6b1; cursor: not-allowed; }
+  .msg { margin-top: 16px; font-size: 13.5px; padding: 11px 14px; border-radius: 7px; display: none; }
+  .msg.err { display: block; background: #fdeceb; color: var(--err); border: 1px solid #f3c4bf; }
+  .msg.loading { display: block; background: var(--accent-soft); color: var(--accent); }
+  iframe {
+    width: 100%;
+    height: 620px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    margin-top: 24px;
+    display: none;
+    background: #fff;
+  }
+  .actions { display: none; gap: 10px; margin-top: 14px; }
+  .actions a {
+    flex: 1;
+    text-align: center;
+    padding: 11px;
+    border-radius: 7px;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .actions .dl { background: var(--accent); color: #fff; }
+  .actions .reset { background: #eef0f2; color: var(--ink); }
+  footer { color: var(--sub); font-size: 12px; margin-top: 30px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Lohnkonto Service</h1>
+    <p>CSV hochladen, Lohnkontoblatt als PDF erhalten.</p>
+  </header>
+
+  <div class="card">
+    <div class="field">
+      <label for="csv">CSV-Datei</label>
+      <div class="drop" id="drop">
+        <strong>Datei wählen</strong> oder hierher ziehen
+        <small>Semikolon-getrennt · max. 5 MB</small>
+        <div class="filename" id="fn"></div>
+      </div>
+      <input type="file" id="csv" accept=".csv" hidden>
+    </div>
+
+    <div class="field">
+      <label for="emp">Mitarbeiter/in (optional)</label>
+      <input type="text" id="emp" placeholder="Wird automatisch aus dem Dateinamen erkannt">
+      <div class="hint">Leer lassen, um den Namen aus dem Dateinamen zu übernehmen.</div>
+    </div>
+
+    <div class="field">
+      <label for="svnr">Sozialvers. Nr (optional)</label>
+      <input type="text" id="svnr" placeholder="z. B. 756.1234.5678.97">
+    </div>
+
+    <div class="field">
+      <label>Filter (optional)</label>
+      <div class="checks">
+        <label class="check">
+          <input type="checkbox" id="hideEmployer">
+          Ohne Arbeitgeberbeiträge
+        </label>
+        <label class="check">
+          <input type="checkbox" id="hideBases">
+          Ohne Basen
+        </label>
+      </div>
+    </div>
+
+    <button id="go" disabled>PDF generieren</button>
+
+    <div class="msg" id="msg"></div>
+    <div class="actions" id="actions">
+      <a class="dl" id="dl" download>PDF herunterladen</a>
+      <a class="reset" id="reset" href="#">Neue Datei</a>
+    </div>
+  </div>
+
+  <iframe id="preview" title="PDF-Vorschau"></iframe>
+
+  <footer>Daten werden nur im Arbeitsspeicher verarbeitet und nicht gespeichert.</footer>
+</div>
+
+<script>
+  const fileInput = document.getElementById('csv');
+  const drop = document.getElementById('drop');
+  const fn = document.getElementById('fn');
+  const go = document.getElementById('go');
+  const msg = document.getElementById('msg');
+  const preview = document.getElementById('preview');
+  const actions = document.getElementById('actions');
+  const dl = document.getElementById('dl');
+  let currentUrl = null;
+
+  drop.addEventListener('click', () => fileInput.click());
+  ['dragover','dragenter'].forEach(e =>
+    drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave','drop'].forEach(e =>
+    drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', ev => {
+    if (ev.dataTransfer.files.length) {
+      fileInput.files = ev.dataTransfer.files;
+      onFile();
+    }
+  });
+  fileInput.addEventListener('change', onFile);
+
+  function onFile() {
+    const f = fileInput.files[0];
+    if (f) {
+      fn.textContent = '✓ ' + f.name;
+      go.disabled = false;
+    }
+  }
+
+  document.getElementById('reset').addEventListener('click', e => {
+    e.preventDefault();
+    fileInput.value = '';
+    fn.textContent = '';
+    go.disabled = true;
+    preview.style.display = 'none';
+    actions.style.display = 'none';
+    msg.className = 'msg';
+    if (currentUrl) URL.revokeObjectURL(currentUrl);
+  });
+
+  go.addEventListener('click', async () => {
+    const f = fileInput.files[0];
+    if (!f) return;
+    go.disabled = true;
+    msg.className = 'msg loading';
+    msg.textContent = 'PDF wird generiert …';
+    preview.style.display = 'none';
+    actions.style.display = 'none';
+
+    const fd = new FormData();
+    fd.append('csv', f);
+    fd.append('employeeName', document.getElementById('emp').value);
+    fd.append('svNr', document.getElementById('svnr').value);
+    fd.append('hideEmployer', document.getElementById('hideEmployer').checked ? '1' : '');
+    fd.append('hideBases', document.getElementById('hideBases').checked ? '1' : '');
+
+    try {
+      const r = await fetch('/api/generate', { method: 'POST', body: fd });
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        throw new Error(j.error || 'Fehler bei der Generierung.');
+      }
+      const blob = await r.blob();
+      if (currentUrl) URL.revokeObjectURL(currentUrl);
+      currentUrl = URL.createObjectURL(blob);
+
+      const cd = r.headers.get('Content-Disposition') || '';
+      const m = cd.match(/filename="(.+?)"/);
+      const name = m ? m[1] : 'Lohnkonto.pdf';
+
+      preview.src = currentUrl;
+      preview.style.display = 'block';
+      dl.href = currentUrl;
+      dl.setAttribute('download', name);
+      actions.style.display = 'flex';
+      msg.className = 'msg';
+      msg.textContent = '';
+    } catch (err) {
+      msg.className = 'msg err';
+      msg.textContent = err.message;
+    } finally {
+      go.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
